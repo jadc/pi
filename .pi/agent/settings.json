@@ -1,7 +1,6 @@
 {
   "enableAnalytics": false,
   "enableInstallTelemetry": false,
-  "retry": { "maxRetries": 10 },
 
   "theme": "random",
   "themes": ["random-hue/random.json"],
