@@ -21,6 +21,7 @@
     "npm:pi-footer",
     "npm:pi-herdsman",
 
+    "git:github.com/jadc/pi-native-skill",
     "git:github.com/ttttmr/pi-web-search",
 
     {
