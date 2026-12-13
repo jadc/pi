@@ -5,7 +5,7 @@ extensions: [builtin:codemode]
 inheritGlobalContext: false
 inheritAncestorContext: false
 inheritProjectContext: true
-model: openai-codex/gpt-6-astra
+model: openai-codex/gpt-6.3-astra
 name: reviewer-alt
 noExtensions: true
 noSkills: true

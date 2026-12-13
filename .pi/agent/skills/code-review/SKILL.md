@@ -5,6 +5,7 @@ description: "Review the changes since a fixed point (commit, branch, tag, or me
 
 Read and follow the upstream skill at `../../git/github.com/mattpocock/skills/skills/engineering/code-review/SKILL.md` (relative to this skill's directory), with these local changes:
 
-- **Step 4:** run each axis's prompt, exactly as upstream builds it, twice, all in parallel (a skipped Spec axis skips both): once on your own model, and once on `openai-codex/gpt-6-astra` at xhigh thinking. If a run can't use its model, say so in the final report instead of substituting another, and carry on with the runs that worked.
-  - If your delegation tool selects agent definitions (e.g. Herdsman's `delegate_agent`), run the own-model pass on the `reviewer` definition and the `openai-codex/gpt-6-astra` pass on `reviewer-alt`, which already pins that model and thinking level. Otherwise, set the model and thinking level directly on the delegate call.
+- **Step 4:** run each axis's prompt, exactly as upstream builds it, twice, all in parallel (a skipped Spec axis skips both): once on your own model, and once with the model and thinking level configured in `reviewer-alt`.
+  - If your delegation tool selects agent definitions, use `reviewer` for the own-model pass and `reviewer-alt` for the alternate pass. Otherwise, read `model` and `thinking` from the `reviewer-alt.md` definition and pass them explicitly.
+  - If a run can't use its configured model, including when you can't resolve the alternate model, report the missing run instead of substituting a model. Continue with the other runs.
 - **Step 5:** under each axis heading, present the two runs separately, headed by model name, without merging or reranking (noting agreements or contradictions is fine). The closing summary gives finding counts and the worst issue per axis, per model.
