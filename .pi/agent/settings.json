@@ -18,6 +18,7 @@
     "npm:@gotgenes/pi-anthropic-auth",
     "npm:@sting8k/pi-vcc",
     "npm:pi-agents-autoload",
+    "npm:pi-background",
     "npm:pi-footer",
     "npm:pi-herdsman",
 
