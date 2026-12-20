@@ -14,6 +14,7 @@
   ],
 
   "packages": [
+    "npm:@aduverger/pi-lumiere",
     "npm:@ff-labs/pi-fff",
     "npm:@gotgenes/pi-anthropic-auth",
     "npm:@sting8k/pi-vcc",
