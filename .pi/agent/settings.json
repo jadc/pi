@@ -15,13 +15,13 @@
 
   "packages": [
     "npm:@aduverger/pi-lumiere",
+    "npm:@everyx/pi-subagent",
     "npm:@ff-labs/pi-fff",
     "npm:@gotgenes/pi-anthropic-auth",
     "npm:@sting8k/pi-vcc",
     "npm:pi-agents-autoload",
     "npm:pi-background",
     "npm:pi-footer",
-    "npm:pi-herdsman",
 
     "git:github.com/jadc/pi-native-skill",
     "git:github.com/ttttmr/pi-web-search",
