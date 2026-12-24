@@ -53,10 +53,12 @@ function install(ctx: ExtensionContext, getUsage: (ctx: ExtensionContext) => str
 			const accent = (text: string) => theme.fg("accent", text);
 			const fit = (line: string) => truncateToWidth(accent(line), width, accent("…"));
 
-			const left = modelLabel(ctx) + GAP + getUsage(ctx);
-			const free = width - visibleWidth(left);
-			const right = locationLabel(basename(ctx.cwd) || ctx.cwd, footerData.getGitBranch(), free - GAP.length);
-			const padding = " ".repeat(Math.max(0, free - visibleWidth(right)));
+			const model = modelLabel(ctx);
+			const right = getUsage(ctx);
+			const room = width - visibleWidth(model) - visibleWidth(right) - 2 * GAP.length;
+			const location = locationLabel(basename(ctx.cwd) || ctx.cwd, footerData.getGitBranch(), room);
+			const left = location ? location + GAP + model : model;
+			const padding = " ".repeat(Math.max(GAP.length, width - visibleWidth(left) - visibleWidth(right)));
 
 			const lines = [fit(left + padding + right)];
 
@@ -75,9 +77,9 @@ function install(ctx: ExtensionContext, getUsage: (ctx: ExtensionContext) => str
 function locationLabel(folder: string, branch: string | null, room: number): string {
 	if (room < 10) return "";
 	if (!branch) return `${ICON.folder} ${shorten(folder, room - 2)}`;
-	const names = room - 5;
+	const names = room - 4 - GAP.length;
 	const shortFolder = shorten(folder, Math.max(names - visibleWidth(branch), Math.floor(names / 2)));
-	return `${ICON.folder} ${shortFolder} ${ICON.branch} ${shorten(branch, names - visibleWidth(shortFolder))}`;
+	return `${ICON.folder} ${shortFolder}${GAP}${ICON.branch} ${shorten(branch, names - visibleWidth(shortFolder))}`;
 }
 
 function shorten(name: string, width: number): string {
@@ -95,9 +97,9 @@ function usageLabel(ctx: ExtensionContext): string {
 	const size = context ? formatCount(context.contextWindow) : "?";
 
 	return [
-		`${gauge(context?.percent ?? 0)} ${formatPercent(context?.percent)}/${size}`,
-		`${ICON.cache} ${formatPercent(cacheHit)}`,
 		`${ICON.cost} ${formatDial(cost)}`,
+		`${ICON.cache} ${formatPercent(cacheHit)}`,
+		`${gauge(context?.percent ?? 0)} ${formatPercent(context?.percent)}/${size}`,
 	].join(GAP);
 }
 
