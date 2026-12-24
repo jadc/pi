@@ -39,14 +39,46 @@ export default function (pi: ExtensionAPI) {
 		return cache.text;
 	};
 
-	pi.on("session_start", (_event, ctx) => install(ctx, getUsage));
+	let run: { start: number; cost: number; timer: NodeJS.Timeout } | undefined;
+	let lastRun = "";
+
+	pi.on("session_start", (_event, ctx) => install(ctx, getUsage, () => lastRun));
 	pi.on("session_tree", () => {
 		cache = undefined;
 	});
+	pi.on("agent_start", (_event, ctx) => {
+		// Retries and queued follow-ups start the agent again before it settles.
+		if (run) return;
+		const start = Date.now();
+		const tick = () => ctx.ui.setWorkingMessage(`Working ${formatDuration(Date.now() - start)}`);
+		run = { start, cost: sumUsage(ctx).cost, timer: setInterval(tick, 1000) };
+		lastRun = "";
+		tick();
+	});
+	pi.on("agent_settled", (_event, ctx) => {
+		if (!run) return;
+		clearInterval(run.timer);
+		const cost = sumUsage(ctx).cost - run.cost;
+		lastRun = `worked for ${formatDuration(Date.now() - run.start)} · $${formatDial(cost)}`;
+		run = undefined;
+		ctx.ui.setWorkingMessage();
+	});
+	pi.on("session_shutdown", () => clearInterval(run?.timer));
 }
 
-class LocationEditor extends CustomEditor {
+class FooterEditor extends CustomEditor {
 	getLocation = (_room: number): string => "";
+	getPlaceholder = (_room: number): string => "";
+
+	override render(width: number): string[] {
+		const lines = super.render(width);
+		if (this.getText()) return lines;
+		const input = `${lines[1]!.trimEnd()} `;
+		const room = width - visibleWidth(input);
+		const placeholder = room > 0 ? this.getPlaceholder(room) : "";
+		if (placeholder) lines[1] = input + placeholder + " ".repeat(room - visibleWidth(placeholder));
+		return lines;
+	}
 
 	protected override renderTopBorder(width: number, hiddenLineCount: number): string {
 		const location = this.getLocation(Math.floor(width / 2));
@@ -56,14 +88,22 @@ class LocationEditor extends CustomEditor {
 	}
 }
 
-function install(ctx: ExtensionContext, getUsage: (ctx: ExtensionContext) => string): void {
+function install(
+	ctx: ExtensionContext,
+	getUsage: (ctx: ExtensionContext) => string,
+	getPlaceholder: () => string,
+): void {
 	let getBranch = (): string | null => null;
 
 	ctx.ui.setEditorComponent((tui, theme, keybindings) => {
-		const editor = new LocationEditor(tui, theme, keybindings, { embedWorkingStatus: true });
+		const editor = new FooterEditor(tui, theme, keybindings, { embedWorkingStatus: true });
 		editor.getLocation = (room) => {
 			const location = locationLabel(basename(ctx.cwd) || ctx.cwd, getBranch(), room);
 			return location && ctx.ui.theme.fg("accent", location);
+		};
+		editor.getPlaceholder = (room) => {
+			const placeholder = shorten(getPlaceholder(), room);
+			return placeholder && ctx.ui.theme.fg("dim", placeholder);
 		};
 		return editor;
 	});
@@ -146,6 +186,15 @@ function sumUsage(ctx: ExtensionContext) {
 		}
 	}
 	return { cost, cacheHit };
+}
+
+function formatDuration(ms: number): string {
+	const seconds = Math.floor(ms / 1000);
+	const minutes = Math.floor(seconds / 60);
+	const pad = (value: number) => String(value).padStart(2, "0");
+	if (minutes < 1) return `${seconds}s`;
+	if (minutes < 60) return `${minutes}m ${pad(seconds % 60)}s`;
+	return `${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m`;
 }
 
 function formatDial(value: number): string {
