@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { CustomEditor, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 /**
@@ -45,33 +45,55 @@ export default function (pi: ExtensionAPI) {
 	});
 }
 
+class LocationEditor extends CustomEditor {
+	getLocation = (_room: number): string => "";
+
+	protected override renderTopBorder(width: number, hiddenLineCount: number): string {
+		const location = this.getLocation(Math.floor(width / 2));
+		if (!location) return super.renderTopBorder(width, hiddenLineCount);
+		const right = ` ${location} ${this.borderColor("──")}`;
+		return super.renderTopBorder(width - visibleWidth(right), hiddenLineCount) + right;
+	}
+}
+
 function install(ctx: ExtensionContext, getUsage: (ctx: ExtensionContext) => string): void {
-	ctx.ui.setFooter((tui, theme, footerData) => ({
-		dispose: footerData.onBranchChange(() => tui.requestRender()),
-		invalidate() {},
-		render(width: number): string[] {
-			const accent = (text: string) => theme.fg("accent", text);
-			const fit = (line: string) => truncateToWidth(accent(line), width, accent("…"));
+	let getBranch = (): string | null => null;
 
-			const model = modelLabel(ctx);
-			const right = getUsage(ctx);
-			const room = width - visibleWidth(model) - visibleWidth(right) - 2 * GAP.length;
-			const location = locationLabel(basename(ctx.cwd) || ctx.cwd, footerData.getGitBranch(), room);
-			const left = location ? location + GAP + model : model;
-			const padding = " ".repeat(Math.max(GAP.length, width - visibleWidth(left) - visibleWidth(right)));
+	ctx.ui.setEditorComponent((tui, theme, keybindings) => {
+		const editor = new LocationEditor(tui, theme, keybindings, { embedWorkingStatus: true });
+		editor.getLocation = (room) => {
+			const location = locationLabel(basename(ctx.cwd) || ctx.cwd, getBranch(), room);
+			return location && ctx.ui.theme.fg("accent", location);
+		};
+		return editor;
+	});
 
-			const lines = [fit(left + padding + right)];
+	ctx.ui.setFooter((tui, theme, footerData) => {
+		getBranch = () => footerData.getGitBranch();
+		return {
+			dispose: footerData.onBranchChange(() => tui.requestRender()),
+			invalidate() {},
+			render(width: number): string[] {
+				const accent = (text: string) => theme.fg("accent", text);
+				const fit = (line: string) => truncateToWidth(accent(line), width, accent("…"));
 
-			const status = [...footerData.getExtensionStatuses()]
-				.sort(([a], [b]) => a.localeCompare(b))
-				.map(([, text]) => stripTerminalSequences(text))
-				.join(" ")
-				.replace(/\s+/g, " ")
-				.trim();
-			if (status) lines.push(fit(status));
-			return lines;
-		},
-	}));
+				const left = modelLabel(ctx);
+				const right = getUsage(ctx);
+				const padding = " ".repeat(Math.max(GAP.length, width - visibleWidth(left) - visibleWidth(right)));
+
+				const lines = [fit(left + padding + right)];
+
+				const status = [...footerData.getExtensionStatuses()]
+					.sort(([a], [b]) => a.localeCompare(b))
+					.map(([, text]) => stripTerminalSequences(text))
+					.join(" ")
+					.replace(/\s+/g, " ")
+					.trim();
+				if (status) lines.push(fit(status));
+				return lines;
+			},
+		};
+	});
 }
 
 function locationLabel(folder: string, branch: string | null, room: number): string {
