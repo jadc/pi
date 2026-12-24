@@ -64,7 +64,7 @@ function install(ctx: ExtensionContext, getStats: (ctx: ExtensionContext) => Sta
 			const left = modelLabel(ctx);
 			const center = usageSegments(getStats(ctx)).join(GAP);
 			const branch = footerData.getGitBranch();
-			const right = `${ICON.folder} ${basename(ctx.cwd) || ctx.cwd}${branch ? ` ${ICON.branch} ${branch}` : ""}`;
+			const right = (room: number) => locationLabel(basename(ctx.cwd) || ctx.cwd, branch, room);
 
 			const lines = [fit(threeColumns(left, center, right, width))];
 
@@ -80,13 +80,24 @@ function install(ctx: ExtensionContext, getStats: (ctx: ExtensionContext) => Sta
 	}));
 }
 
-function threeColumns(left: string, center: string, right: string, width: number): string {
+function threeColumns(left: string, center: string, right: (room: number) => string, width: number): string {
 	const l = visibleWidth(left);
-	const c = visibleWidth(center);
-	const free = width - l - c - visibleWidth(right);
-	const centered = Math.floor((width - c) / 2) - l;
-	const gap = Math.max(GAP.length, Math.min(centered, free - GAP.length));
-	return left + " ".repeat(gap) + center + " ".repeat(Math.max(GAP.length, free - gap)) + right;
+	const gap = Math.max(GAP.length, Math.floor((width - visibleWidth(center)) / 2) - l);
+	const start = left + " ".repeat(gap) + center + GAP;
+	const room = width - visibleWidth(start);
+	const end = right(room);
+	return start + " ".repeat(Math.max(0, room - visibleWidth(end))) + end;
+}
+
+function locationLabel(folder: string, branch: string | null, room: number): string {
+	if (!branch) return `${ICON.folder} ${shorten(folder, room - 2)}`;
+	const names = room - 5;
+	const shortFolder = shorten(folder, Math.max(names - visibleWidth(branch), Math.floor(names / 2)));
+	return `${ICON.folder} ${shortFolder} ${ICON.branch} ${shorten(branch, names - visibleWidth(shortFolder))}`;
+}
+
+function shorten(name: string, width: number): string {
+	return stripTerminalSequences(truncateToWidth(name, Math.max(1, width), "…"));
 }
 
 function modelLabel(ctx: ExtensionContext): string {
