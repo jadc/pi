@@ -21,7 +21,6 @@
     "npm:@sting8k/pi-vcc",
     "npm:pi-agents-autoload",
     "npm:pi-background",
-    "npm:pi-footer",
 
     "git:github.com/jadc/pi-native-skill",
     "git:github.com/ttttmr/pi-web-search",
