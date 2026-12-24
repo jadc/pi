@@ -25,7 +25,6 @@ const ICON = {
 /** Context gauge, empty to full: checkbox-blank-circle-outline, then circle-slice-1 to circle-slice-8. */
 const GAUGE = ["\u{F0130}", ...Array.from({ length: 8 }, (_, i) => String.fromCodePoint(0xf0a9e + i))];
 
-/** Between dials, and the minimum between the footer's three columns. */
 const GAP = "  ";
 
 /** cacheHit is undefined until a response reports prompt tokens. */
@@ -69,7 +68,6 @@ function install(ctx: ExtensionContext, getStats: (ctx: ExtensionContext) => Sta
 
 			const lines = [fit(threeColumns(left, center, right, width))];
 
-			// Statuses may carry their own colors, which would end the accent color partway through.
 			const statuses = [...footerData.getExtensionStatuses()]
 				.sort(([a], [b]) => a.localeCompare(b))
 				.map(([, text]) => stripTerminalSequences(text).replace(/\s+/g, " ").trim())
@@ -82,7 +80,6 @@ function install(ctx: ExtensionContext, getStats: (ctx: ExtensionContext) => Sta
 	}));
 }
 
-/** Centers `center` on the full width, shifting it only as far as needed to clear its neighbors. */
 function threeColumns(left: string, center: string, right: string, width: number): string {
 	const l = visibleWidth(left);
 	const c = visibleWidth(center);
@@ -98,14 +95,12 @@ function modelLabel(ctx: ExtensionContext): string {
 }
 
 function usageSegments({ totals, context }: Stats): string[] {
-	const percent = context?.percent ?? undefined;
-	const used = percent === undefined ? "?" : `${oneDecimal(percent)}%`;
 	const size = context ? formatCount(context.contextWindow) : "?";
 
 	return [
-		`${gauge(percent ?? 0)} ${used}/${size}`,
-		`${ICON.cost} ${totals.cost.toFixed(totals.cost < 1 ? 4 : 2)}`,
-		`${ICON.cache} ${totals.cacheHit === undefined ? "?" : `${totals.cacheHit.toFixed(1)}%`}`,
+		`${gauge(context?.percent ?? 0)} ${formatPercent(context?.percent)}/${size}`,
+		`${ICON.cost} ${formatDial(totals.cost)}`,
+		`${ICON.cache} ${formatPercent(totals.cacheHit)}`,
 	];
 }
 
@@ -131,13 +126,21 @@ function sumUsage(ctx: ExtensionContext): Totals {
 	return totals;
 }
 
+function formatDial(value: number): string {
+	const text = value.toFixed(2);
+	return text.length <= 4 ? text : value.toFixed(1);
+}
+
+function formatPercent(value: number | null | undefined): string {
+	return value == null ? "?" : `${formatDial(value)}%`;
+}
+
 function formatCount(value: number): string {
 	if (value < 1000) return `${value}`;
 	if (value < 1_000_000) return `${oneDecimal(value / 1000)}k`;
 	return `${oneDecimal(value / 1_000_000)}m`;
 }
 
-/** Rounds to at most one decimal, so whole numbers print without ".0". */
 function oneDecimal(value: number): number {
 	return Number(value.toFixed(1));
 }
