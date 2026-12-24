@@ -9,20 +9,24 @@ import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
  *
  * Extension statuses (ctx.ui.setStatus) go on a dim second row, as in the built-in footer.
  *
- * Usage totals follow the built-in footer: every entry in the session file counts, including
- * usage entries that extensions record with pi.appendUsage() (e.g. subagent runs).
+ * As in the built-in footer, cost counts every entry in the session file, including usage entries
+ * that extensions record with pi.appendUsage() (e.g. subagent runs), while cache hit covers only
+ * the latest response, so a cache miss is visible right away.
  */
 
 const ICON = {
 	model: "\u{F06A9}",
-	context: "\u{F035B}",
 	cost: "\u{F140B}",
 	cache: "\u{F04CE}",
 	folder: "\u{F07B}",
 	branch: "\u{E725}",
 };
 
-type Totals = { input: number; cacheRead: number; cacheWrite: number; cost: number };
+/** Context gauge, empty to full: checkbox-blank-circle-outline, then circle-slice-1 to circle-slice-8. */
+const GAUGE = ["\u{F0130}", ...Array.from({ length: 8 }, (_, i) => String.fromCodePoint(0xf0a9e + i))];
+
+/** cacheHit is undefined until a response reports prompt tokens. */
+type Totals = { cost: number; cacheHit: number | undefined };
 type Usage = { input: number; cacheRead: number; cacheWrite: number; cost: { total: number } };
 type Stats = { totals: Totals; context: ContextUsage | undefined };
 
@@ -91,33 +95,36 @@ function leftSegments(ctx: ExtensionContext, theme: Theme, { totals, context }: 
 	const contextWindow = context?.contextWindow ?? ctx.model?.contextWindow;
 	const percent = context?.percent ?? undefined;
 
-	const promptTokens = totals.input + totals.cacheRead + totals.cacheWrite;
-	const cacheHit = promptTokens > 0 ? (totals.cacheRead / promptTokens) * 100 : 0;
-
 	return [
 		strong(`${ICON.model} ${ctx.model?.id ?? "no-model"}`),
 		strong(contextWindow ? formatCount(contextWindow) : "?"),
 		ctx.model?.reasoning ? strong(ctx.thinkingLevel ?? "off") : "",
-		accent(`${ICON.context} ${percent === undefined ? "?" : `${trimFixed(percent, 1)}%`}`),
+		accent(`${gauge(percent ?? 0)} ${percent === undefined ? "?" : `${trimFixed(percent, 1)}%`}`),
 		accent(`${ICON.cost} $${totals.cost.toFixed(totals.cost < 1 ? 4 : 2)}`),
-		accent(`${ICON.cache} ${cacheHit.toFixed(1)}%`),
+		accent(`${ICON.cache} ${totals.cacheHit === undefined ? "?" : `${totals.cacheHit.toFixed(1)}%`}`),
 	];
+}
+
+function gauge(percent: number): string {
+	const last = GAUGE.length - 1;
+	return GAUGE[Math.min(last, Math.max(0, Math.round((percent / 100) * last)))]!;
 }
 
 /** Mirrors the built-in footer's totals (core/usage-totals.js, which Pi doesn't export). */
 function sumUsage(ctx: ExtensionContext): Totals {
-	const totals: Totals = { input: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
+	const totals: Totals = { cost: 0, cacheHit: undefined };
 	const add = (usage: Usage | undefined) => {
-		if (!usage) return;
-		totals.input += usage.input;
-		totals.cacheRead += usage.cacheRead;
-		totals.cacheWrite += usage.cacheWrite;
-		totals.cost += usage.cost.total;
+		if (usage) totals.cost += usage.cost.total;
 	};
 	for (const entry of ctx.sessionManager.getEntries()) {
 		if (entry.type === "usage") add(entry.usage);
-		else if (entry.type === "message" && (entry.message.role === "assistant" || entry.message.role === "toolResult"))
-			add(entry.message.usage);
+		else if (entry.type === "message" && entry.message.role === "assistant") {
+			const { usage } = entry.message;
+			add(usage);
+			// Failed or aborted requests may report no tokens; keep the last real rate.
+			const promptTokens = usage.input + usage.cacheRead + usage.cacheWrite;
+			if (promptTokens > 0) totals.cacheHit = (usage.cacheRead / promptTokens) * 100;
+		} else if (entry.type === "message" && entry.message.role === "toolResult") add(entry.message.usage);
 		else if (entry.type === "branch_summary" || entry.type === "compaction") add(entry.usage);
 	}
 	return totals;
