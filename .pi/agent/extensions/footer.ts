@@ -5,8 +5,6 @@ import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil
 /**
  * Single-line footer, replacing Pi's built-in one:
  *
- *   <model> @ <thinking>  <context %>/<context window>  <cost>  <cache hit %>      <cwd> <branch>
- *
  * Extension statuses (ctx.ui.setStatus) go on a second row, as in the built-in footer.
  *
  * As in the built-in footer, cost counts every entry in the session file, including usage entries
@@ -98,8 +96,8 @@ function usageLabel(ctx: ExtensionContext): string {
 
 	return [
 		`${gauge(context?.percent ?? 0)} ${formatPercent(context?.percent)}/${size}`,
-		`${ICON.cost} ${formatDial(cost)}`,
 		`${ICON.cache} ${formatPercent(cacheHit)}`,
+		`${ICON.cost} ${formatDial(cost)}`,
 	].join(GAP);
 }
 
